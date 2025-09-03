@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Light Prague Transit Map Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .header h1 {
+            color: #2c3e50;
+            margin: 0;
+            font-size: 28px;
+        }
+        
+        .header p {
+            color: #7f8c8d;
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        
+        .stats {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .stats h3 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+            font-size: 16px;
+        }
+        
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        .stat-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .stat-number {
+            font-size: 20px;
+            font-weight: bold;
+            color: #2c3e50;
+            display: block;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+        }
+        
+        .map-container {
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        #vectorMap {
+            width: 100%;
+            height: 600px;
+            display: block;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #7f8c8d;
+        }
+        
+        .controls {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+            font-size: 14px;
+        }
+        
+        .btn:hover {
+            background: #2980b9;
+        }
+        
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+        
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            padding: 12px;
+            border-radius: 4px;
+            border: 1px solid #ffeaa7;
+            margin-bottom: 20px;
+        }
+        
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 12px;
+            border-radius: 4px;
+            border: 1px solid #c3e6cb;
+            margin-bottom: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+            
+            #vectorMap {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚇 Light Prague Transit Map</h1>
+        <p>Lightweight version with reduced data for easier repository management</p>
+    </div>
+    
+    <div class="success">
+        <strong>✅ Light Version Benefits:</strong>
+        Reduced file sizes, faster loading, essential routes only, optimized for repository storage.
+    </div>
+    
+    <div class="stats">
+        <h3>📊 Light Version Data Limits</h3>
+        <div class="stat-grid">
+            <div class="stat-item">
+                <span class="stat-number">~45</span>
+                <span class="stat-label">Total Routes</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number">~200</span>
+                <span class="stat-label">Total Stops</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number">50K</span>
+                <span class="stat-label">Shape Points</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number">~2MB</span>
+                <span class="stat-label">Est. File Size</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="controls">
+        <button id="loadBtn" class="btn" onclick="loadLightMap()">🚀 Load Light Map</button>
+        <button id="refreshBtn" class="btn" onclick="refreshMap()" disabled>🔄 Refresh</button>
+        <span id="status" style="margin-left: 15px; color: #7f8c8d;">Click "Load Light Map" to start</span>
+    </div>
+    
+    <div class="map-container">
+        <div id="vectorMap" class="loading">
+            <div>🗺️ Light Prague Transit Map</div>
+            <div style="margin-top: 10px; font-size: 14px;">
+                Optimized version with essential routes and reduced data
+            </div>
+        </div>
+    </div>
+
+    <script src="light-realistic-map.js"></script>
+    <script>
+        let lightMapInstance = null;
+        let isLoading = false;
+
+        async function loadLightMap() {
+            if (isLoading) return;
+            
+            isLoading = true;
+            const loadBtn = document.getElementById('loadBtn');
+            const refreshBtn = document.getElementById('refreshBtn');
+            const status = document.getElementById('status');
+            
+            loadBtn.disabled = true;
+            loadBtn.textContent = '⏳ Loading...';
+            status.textContent = 'Loading GTFS data...';
+            
+            try {
+                lightMapInstance = new LightRealisticPragueMap();
+                
+                status.textContent = 'Processing light data...';
+                await lightMapInstance.init();
+                
+                loadBtn.textContent = '✅ Loaded';
+                loadBtn.style.background = '#27ae60';
+                refreshBtn.disabled = false;
+                status.textContent = 'Light map loaded successfully!';
+                status.style.color = '#27ae60';
+                
+            } catch (error) {
+                console.error('Error loading light map:', error);
+                loadBtn.textContent = '❌ Error';
+                loadBtn.style.background = '#e74c3c';
+                loadBtn.disabled = false;
+                status.textContent = 'Error loading map. Check console for details.';
+                status.style.color = '#e74c3c';
+            }
+            
+            isLoading = false;
+        }
+        
+        function refreshMap() {
+            if (lightMapInstance) {
+                lightMapInstance.createLightMap();
+                document.getElementById('status').textContent = 'Map refreshed';
+            }
+        }
+        
+        // Add some helpful info
+        console.log('🚇 Light Prague Transit Map');
+        console.log('=====================================');
+        console.log('This is the lightweight version with:');
+        console.log('• ~15 tram routes (vs 40 in full version)');
+        console.log('• ~30 bus routes (vs 539 in full version)');
+        console.log('• ~200 stops (vs 1300+ in full version)');
+        console.log('• Simplified rendering for smaller file sizes');
+        console.log('• Optimized for repository storage');
+        console.log('');
+        console.log('Click "Load Light Map" to start!');
+    </script>
+</body>
+</html>

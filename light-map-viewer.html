@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Light Prague Transit Map Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .app-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 25px 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 5px;
+            font-weight: 300;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .info-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+        }
+
+        .info-card h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .info-card p {
+            color: #7f8c8d;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .feature-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .feature-list li {
+            padding: 5px 0;
+            position: relative;
+            padding-left: 20px;
+        }
+
+        .feature-list li:before {
+            content: "✓";
+            color: #27ae60;
+            font-weight: bold;
+            position: absolute;
+            left: 0;
+        }
+
+        .map-section {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .btn:hover {
+            background: #2980b9;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn.success {
+            background: #27ae60;
+        }
+
+        .btn.success:hover {
+            background: #229954;
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            font-weight: 500;
+        }
+
+        #vectorMap {
+            width: 100%;
+            height: 500px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #7f8c8d;
+            font-size: 18px;
+        }
+
+        .comparison-table {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .comparison-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .comparison-table th {
+            background: #34495e;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 500;
+        }
+
+        .comparison-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .comparison-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .highlight {
+            background: #e8f5e8;
+            color: #155724;
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            .header {
+                padding: 20px 15px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .content {
+                padding: 20px 15px;
+            }
+
+            #vectorMap {
+                height: 400px;
+            }
+
+            .controls {
+                justify-content: stretch;
+            }
+
+            .btn {
+                flex: 1;
+                min-width: 120px;
+            }
+        }
+
+        .loading-spinner {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="header">
+            <h1>🚇 Light Prague Transit Map</h1>
+            <p>Optimized lightweight version for better repository management</p>
+        </div>
+
+        <div class="content">
+            <div class="info-grid">
+                <div class="info-card">
+                    <h3>🎯 Purpose</h3>
+                    <p>This lightweight version reduces file sizes and data processing while maintaining the essential transit network coverage for Prague.</p>
+                </div>
+
+                <div class="info-card">
+                    <h3>⚡ Optimizations</h3>
+                    <ul class="feature-list">
+                        <li>Reduced shape points (50K vs 3.4M)</li>
+                        <li>Essential routes only (~45 vs 679)</li>
+                        <li>Major stops only (~200 vs 1,300+)</li>
+                        <li>Simplified rendering</li>
+                    </ul>
+                </div>
+
+                <div class="info-card">
+                    <h3>📦 Repository Benefits</h3>
+                    <ul class="feature-list">
+                        <li>Smaller file sizes</li>
+                        <li>Faster upload/download</li>
+                        <li>Easier to manage</li>
+                        <li>Quick testing & development</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="map-section">
+                <div class="controls">
+                    <button id="loadBtn" class="btn" onclick="loadLightMap()">
+                        🚀 Load Light Map
+                    </button>
+                    <button id="refreshBtn" class="btn" onclick="refreshMap()" disabled>
+                        🔄 Refresh
+                    </button>
+                    <button id="resetBtn" class="btn" onclick="resetMap()">
+                        🏠 Reset
+                    </button>
+                </div>
+
+                <div class="loading-spinner" id="loadingSpinner"></div>
+                <div id="status" class="status">Ready to load light transit map</div>
+
+                <div id="vectorMap">
+                    <div style="text-align: center;">
+                        <div style="font-size: 48px; margin-bottom: 15px;">🗺️</div>
+                        <div>Light Prague Transit Map</div>
+                        <div style="font-size: 14px; margin-top: 10px; color: #bdc3c7;">
+                            Click "Load Light Map" to view the optimized transit network
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>Full Version</th>
+                            <th>Light Version</th>
+                            <th>Reduction</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Bus Routes</td>
+                            <td>539</td>
+                            <td class="highlight">~30</td>
+                            <td>94% reduction</td>
+                        </tr>
+                        <tr>
+                            <td>Tram Routes</td>
+                            <td>40</td>
+                            <td class="highlight">~15</td>
+                            <td>62% reduction</td>
+                        </tr>
+                        <tr>
+                            <td>Total Stops</td>
+                            <td>1,300+</td>
+                            <td class="highlight">~200</td>
+                            <td>85% reduction</td>
+                        </tr>
+                        <tr>
+                            <td>Shape Points</td>
+                            <td>3.4M</td>
+                            <td class="highlight">50K</td>
+                            <td>99% reduction</td>
+                        </tr>
+                        <tr>
+                            <td>Est. File Size</td>
+                            <td>~50MB</td>
+                            <td class="highlight">~2MB</td>
+                            <td>96% reduction</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="light-realistic-map.js"></script>
+    <script>
+        let lightMapInstance = null;
+        let isLoading = false;
+
+        async function loadLightMap() {
+            if (isLoading) return;
+            
+            isLoading = true;
+            const loadBtn = document.getElementById('loadBtn');
+            const refreshBtn = document.getElementById('refreshBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const status = document.getElementById('status');
+            const spinner = document.getElementById('loadingSpinner');
+            
+            loadBtn.disabled = true;
+            refreshBtn.disabled = true;
+            resetBtn.disabled = true;
+            loadBtn.textContent = '⏳ Loading...';
+            status.textContent = 'Initializing light GTFS data...';
+            spinner.style.display = 'block';
+            
+            try {
+                lightMapInstance = new LightRealisticPragueMap();
+                
+                status.textContent = 'Processing optimized transit data...';
+                await lightMapInstance.init();
+                
+                loadBtn.textContent = '✅ Loaded Successfully';
+                loadBtn.className = 'btn success';
+                refreshBtn.disabled = false;
+                resetBtn.disabled = false;
+                status.textContent = 'Light transit map loaded with essential routes!';
+                status.style.color = '#27ae60';
+                
+            } catch (error) {
+                console.error('Error loading light map:', error);
+                loadBtn.textContent = '❌ Loading Failed';
+                loadBtn.style.background = '#e74c3c';
+                loadBtn.disabled = false;
+                resetBtn.disabled = false;
+                status.textContent = `Error: ${error.message || 'Failed to load map'}`;
+                status.style.color = '#e74c3c';
+            }
+            
+            spinner.style.display = 'none';
+            isLoading = false;
+        }
+        
+        function refreshMap() {
+            if (lightMapInstance) {
+                lightMapInstance.createLightMap();
+                document.getElementById('status').textContent = 'Map refreshed successfully';
+                document.getElementById('status').style.color = '#3498db';
+            }
+        }
+        
+        function resetMap() {
+            const mapContainer = document.getElementById('vectorMap');
+            mapContainer.innerHTML = `
+                <div style="text-align: center;">
+                    <div style="font-size: 48px; margin-bottom: 15px;">🗺️</div>
+                    <div>Light Prague Transit Map</div>
+                    <div style="font-size: 14px; margin-top: 10px; color: #bdc3c7;">
+                        Click "Load Light Map" to view the optimized transit network
+                    </div>
+                </div>
+            `;
+            
+            const loadBtn = document.getElementById('loadBtn');
+            const refreshBtn = document.getElementById('refreshBtn');
+            const status = document.getElementById('status');
+            
+            loadBtn.textContent = '🚀 Load Light Map';
+            loadBtn.className = 'btn';
+            loadBtn.disabled = false;
+            refreshBtn.disabled = true;
+            status.textContent = 'Ready to load light transit map';
+            status.style.color = '#7f8c8d';
+            
+            lightMapInstance = null;
+        }
+        
+        // Initial console information
+        console.log('🚇 Light Prague Transit Map Viewer');
+        console.log('==================================');
+        console.log('');
+        console.log('📊 Light Version Features:');
+        console.log('• ~30 major bus routes (vs 539 full)');
+        console.log('• ~15 main tram lines (vs 40 full)');
+        console.log('• All 3 metro lines (essential coverage)');
+        console.log('• ~200 key stops (vs 1,300+ full)');
+        console.log('• 50K shape points (vs 3.4M full)');
+        console.log('• Estimated ~2MB file size (vs ~50MB full)');
+        console.log('');
+        console.log('🎯 Perfect for:');
+        console.log('• Repository storage');
+        console.log('• Quick development');
+        console.log('• Testing & demos');
+        console.log('• Mobile viewing');
+        console.log('');
+        console.log('Ready to load!');
+    </script>
+</body>
+</html>
